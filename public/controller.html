@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Control — Last Dummy Standing</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body { touch-action: none; }
+    .ctrl-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .ctrl-blob {
+      width: min(460px, 95vw);
+      max-height: 92vh;
+      padding: 36px 34px;
+    }
+    .gamepad-root {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 16px 18px;
+    }
+    .gp-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .gp-player-tag {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: "AURORA PRO", sans-serif;
+      font-size: 1rem;
+      white-space: nowrap;
+    }
+    .gp-hp-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .gp-hp-wrap .hp-skew-outer { height: 22px; }
+    .gp-main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 8px 4px;
+    }
+    .joy-zone {
+      position: relative;
+      width: min(40vw, 190px);
+      height: min(40vw, 190px);
+      border-radius: 50%;
+      background: #0d0d12;
+      border: 3px solid var(--pink-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .joy-knob {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: var(--pink);
+      border: 3px solid #ffffff;
+      box-shadow: 0 6px 18px rgba(242, 94, 139, 0.45);
+      pointer-events: none;
+      transform: translate(0, 0);
+    }
+    .gp-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 12px;
+      flex: 1;
+    }
+    .gp-btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .gp-btn {
+      font-family: "AURORA PRO", sans-serif;
+      text-transform: uppercase;
+      line-height: 1;
+      min-width: 82px;
+      height: 58px;
+      padding: 0 18px 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      background-image: var(--svg-btn-maroon);
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      border: none;
+      color: #ffffff;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .gp-btn:active, .gp-btn.pressed {
+      transform: scale(0.93);
+      background-image: var(--svg-btn-pink);
+      color: #000000;
+    }
+    .gp-btn.interact-ready {
+      background-image: var(--svg-btn-mint);
+      color: #000000;
+      filter: drop-shadow(0 0 12px rgba(136, 248, 168, 0.6));
+    }
+    .gp-hex-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .gp-hex-row .hex-slot {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .gp-hex-row .hex-basic { width: 92px; height: 84px; margin-right: -10px; }
+    .gp-hex-row .hex-challenge { width: 108px; height: 98px; }
+    .gp-hex-row .hex-icon svg { width: 32px; height: 32px; }
+    .gp-dead-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 25;
+      text-align: center;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- 1. UNIRSE A SALA LOCAL -->
+  <section id="ctrl-join" class="ctrl-screen beam-screen">
+    <div class="blob-panel ctrl-blob">
+      <h2 class="groovy-title">CONTROL</h2>
+      <label class="field">
+        <span>Tu apodo</span>
+        <input id="ctrl-nickname" type="text" maxlength="18" placeholder="ABCD" autocomplete="off" />
+      </label>
+      <label class="field">
+        <span>Código de la pantalla</span>
+        <input id="ctrl-code" type="text" maxlength="6" placeholder="CÓDIGO" autocomplete="off" style="text-transform:uppercase;letter-spacing:0.15em;font-weight:800;" />
+      </label>
+      <div class="blob-footer center">
+        <button id="btn-ctrl-join" class="groovy-link">PLAY &gt;</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. ESPERANDO EN LOBBY (ELEGIR COLOR) -->
+  <section id="ctrl-lobby" class="ctrl-screen beam-screen hidden">
+    <div class="blob-panel ctrl-blob">
+      <h2 class="groovy-title small-title" style="text-align:center;">LISTO</h2>
+      <p class="small-note" style="text-align:center;margin-bottom:10px;">
+        Sala <strong id="ctrl-room-code" style="color:var(--pal-chartreuse);">-----</strong> · Elige el color de tu dummy:
+      </p>
+      <div id="ctrl-color-picker" class="color-picker" style="justify-content:center;margin:10px 0 16px;"></div>
+      <p id="ctrl-lobby-msg" class="small-note" style="text-align:center;">Esperando a que la pantalla principal inicie la partida...</p>
+      <div class="blob-footer center">
+        <button id="btn-ctrl-leave" class="groovy-link muted">SALIR</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. GAMEPAD EN PARTIDA -->
+  <section id="ctrl-gamepad" class="gamepad-root hidden">
+    <div class="gp-top">
+      <div class="gp-player-tag">
+        <span id="gp-color-dot" class="color-dot"></span>
+        <span id="gp-name">Dummy</span>
+      </div>
+      <div class="gp-hp-wrap">
+        <div class="hp-skew-outer">
+          <div id="gp-hp-fill" class="hp-skew-fill"></div>
+        </div>
+        <div id="gp-status-pills" class="status-pills"></div>
+      </div>
+    </div>
+
+    <div class="gp-main">
+      <div id="joy-zone" class="joy-zone">
+        <div id="joy-knob" class="joy-knob"></div>
+      </div>
+
+      <div class="gp-actions">
+        <div class="gp-btn-row">
+          <button id="gp-punch-l" class="gp-btn">← GOLPE</button>
+          <button id="gp-punch-r" class="gp-btn">GOLPE →</button>
+        </div>
+        <div class="gp-btn-row">
+          <button id="gp-jump" class="gp-btn">↑ SALTAR</button>
+          <button id="gp-crouch" class="gp-btn">↓ AGACHAR</button>
+          <button id="gp-interact" class="gp-btn">R RECOGER</button>
+        </div>
+        <div class="gp-hex-row">
+          <div id="gp-slot-basic" class="hex-slot hex-basic" role="button" tabindex="0">
+            <div class="hex-inner">
+              <div id="gp-basic-fill" class="hex-liquid"></div>
+              <div class="hex-content">
+                <span class="hex-key">B</span>
+                <div id="gp-basic-icon" class="hex-icon"></div>
+              </div>
+            </div>
+          </div>
+          <div id="gp-slot-challenge" class="hex-slot hex-challenge" role="button" tabindex="0">
+            <div class="hex-inner">
+              <div id="gp-challenge-fill" class="hex-liquid"></div>
+              <div class="hex-content">
+                <span class="hex-key">ESP</span>
+                <div id="gp-challenge-icon" class="hex-icon"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="gp-dead-overlay" class="gp-dead-overlay hidden">
+      <h2 class="groovy-title">ELIMINADO</h2>
+      <p class="small-note">Mira la pantalla principal hasta la siguiente ronda.</p>
+    </div>
+
+    <!-- DESAFIO EN EL CELULAR (no interrumpe la pantalla principal!) -->
+    <div id="ctrl-challenge-modal" class="challenge-modal hidden">
+      <div class="blob-panel challenge-panel">
+        <h2 id="ctrl-challenge-title" class="groovy-title">DESAFIO</h2>
+        <div class="challenge-timer-bar"><div id="ctrl-challenge-fill" class="challenge-timer-fill"></div></div>
+        <div id="ctrl-challenge-body" class="blob-scroll"></div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="controller.js"></script>
+</body>
+</html>

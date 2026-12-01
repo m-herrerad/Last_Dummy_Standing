@@ -1,0 +1,14 @@
+{
+  "name": "last-dummy-standing",
+  "version": "1.0.0",
+  "description": "Last Dummy Standing — Juego multijugador 3D de combate en arena (Online y Local con celulares).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "three": "^0.172.0"
+  }
+}

@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Last Dummy Standing</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene-canvas"></canvas>
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- 1. PORTADA / SPLASH -->
+  <section id="screen-splash" class="screen beam-screen">
+    <div class="splash-wrap">
+      <div class="logo-stack" aria-label="Last Dummy Standing">
+        <div class="logo-gothic logo-top">Last</div>
+        <div class="logo-dummy-row">
+          <span class="logo-blob-word">DUMM</span>
+          <svg class="logo-dummy-svg" viewBox="8 5 68 130" aria-hidden="true">
+            <circle cx="42" cy="26" r="21" fill="#000" />
+            <path d="M42 49 C28 49 23 64 11 90 C8 96 16 101 21 94 L30 76 L22 128 C21 135 31 137 34 129 L42 100 L50 129 C53 137 63 135 62 128 L54 76 L63 94 C68 101 76 96 73 90 C61 64 56 49 42 49 Z" fill="#000" />
+          </svg>
+        </div>
+        <div class="logo-gothic logo-bottom">standing</div>
+      </div>
+
+      <button id="btn-splash-play" class="play-blob-btn">PLAY</button>
+    </div>
+  </section>
+
+  <!-- 2. SELECCION DE MODO -->
+  <section id="screen-modes" class="screen beam-screen hidden">
+    <div class="modes-stage">
+      <svg class="mode-dummy mode-dummy-king" viewBox="0 0 110 215" aria-hidden="true">
+        <polygon points="28,42 22,8 44,28 55,4 66,28 88,8 82,42" fill="#f25e8b" />
+        <circle cx="55" cy="64" r="24" fill="#000" stroke="#f25e8b" stroke-width="4" />
+        <path d="M55 90 C40 90 32 105 14 140 C10 147 19 153 25 145 L39 122 L29 198 C28 206 40 208 44 199 L55 158 L66 199 C70 208 82 206 81 198 L71 122 L85 145 C91 153 100 147 96 140 C78 105 70 90 55 90 Z" fill="#000" stroke="#f25e8b" stroke-width="4" stroke-linejoin="round" />
+      </svg>
+
+      <svg class="mode-dummy mode-dummy-ko" viewBox="0 0 210 155" aria-hidden="true">
+        <g transform="rotate(-58 68 62)">
+          <circle cx="55" cy="34" r="24" fill="#000" stroke="#f25e8b" stroke-width="4" />
+          <path d="M43 27 L51 35 M51 27 L43 35 M59 27 L67 35 M67 27 L59 35" stroke="#f25e8b" stroke-width="3.5" stroke-linecap="round" />
+          <path d="M55 60 C40 60 32 76 14 110 C10 117 19 123 25 115 L39 92 L29 168 C28 176 40 178 44 169 L55 128 L66 169 C70 178 82 176 81 168 L71 92 L85 115 C91 123 100 117 96 110 C78 76 70 60 55 60 Z" fill="#000" stroke="#f25e8b" stroke-width="4" stroke-linejoin="round" />
+        </g>
+      </svg>
+
+      <div class="modes-buttons">
+        <button id="btn-mode-local" class="ribbon-btn ribbon-left">LOCAL</button>
+        <button id="btn-mode-online" class="ribbon-btn ribbon-center">ONLINE</button>
+        <button id="btn-mode-howto" class="ribbon-btn ribbon-right">HOW TO PLAY</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. HOW TO PLAY — 3 PASOS -->
+  <section id="screen-howto" class="screen beam-screen hidden">
+    <div class="blob-panel howto-panel">
+      <!-- Paso 1: Objetivo -->
+      <div id="howto-step-1" class="howto-step">
+        <h2 class="groovy-title">OBJETIVO</h2>
+        <div class="blob-scroll">
+          <div class="obj-grid">
+            <div class="obj-card">
+              <h3>OBJETIVO</h3>
+              <p>Ser el último dummy en pie.</p>
+            </div>
+            <div class="obj-card">
+              <h3>JUGADORES</h3>
+              <p>Hasta <strong>10 personas</strong> pueden jugar en la misma sala.</p>
+            </div>
+            <div class="obj-card">
+              <h3>ARENA</h3>
+              <p>Combate dentro de la arena; si sales a las <strong>aguas negras</strong> empiezas a perder vida. Si la batalla se alarga, la isla se encoge y aparecen cocodrilos.</p>
+            </div>
+            <div class="obj-card">
+              <h3>DINAMICA</h3>
+              <p>Durante el <strong>primer minuto</strong> se pelea cuerpo a cuerpo. Luego aparecen <strong>poderes básicos</strong> y, pasados los <strong>3 minutos</strong>, poderes que se obtienen a partir de un <strong>desafío</strong>.</p>
+            </div>
+          </div>
+        </div>
+        <div class="scroll-hint hidden" aria-hidden="true">↓ DESLIZA PARA VER MAS</div>
+        <div class="blob-footer">
+          <button id="btn-howto-back-modes" class="groovy-link muted">&lt; VOLVER</button>
+          <button id="btn-howto-next-1" class="groovy-link">NEXT &gt;</button>
+        </div>
+      </div>
+
+      <!-- Paso 2: Controles -->
+      <div id="howto-step-2" class="howto-step hidden">
+        <h2 class="groovy-title">CONTROLES</h2>
+        <div class="blob-scroll">
+          <div class="controls-block">
+            <h3 class="section-sub controls-sub">ONLINE (PC)</h3>
+            <div class="controls-visual">
+              <div class="key-cluster">
+                <div class="key-row"><span class="key-blob">W</span></div>
+                <div class="key-row">
+                  <span class="key-blob">A</span>
+                  <span class="key-blob">S</span>
+                  <span class="key-blob">D</span>
+                </div>
+                <p class="key-caption">Moverse por la isla (con el mouse apuntas la flecha)</p>
+              </div>
+
+              <div class="key-cluster">
+                <div class="key-row"><span class="key-blob">↑</span></div>
+                <div class="key-row">
+                  <span class="key-blob">←</span>
+                  <span class="key-blob">↓</span>
+                  <span class="key-blob">→</span>
+                </div>
+                <p class="key-caption">↑ Saltar · ↓ Agachar · ← / → Golpear con los brazos</p>
+              </div>
+            </div>
+
+            <div class="controls-bottom-row">
+              <div class="space-cluster">
+                <span class="key-blob key-space">ESPACIO</span>
+                <p class="key-caption">Usar poder de desafío</p>
+              </div>
+              <div class="extra-keys">
+                <div><span class="key-blob key-sm">R</span> Recoger poder / iniciar desafío</div>
+                <div><span class="key-blob key-sm">B</span> Usar poder básico</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="controls-block controls-phone-block">
+            <h3 class="section-sub controls-sub">LOCAL (CELULAR)</h3>
+            <p class="phone-howto-intro">
+              Abre el link de la sala en tu <strong>celular</strong>, ingresa el <strong>código</strong> y úsalo como control mientras ven la arena en la pantalla principal:
+            </p>
+            <div class="phone-controls-grid">
+              <div class="phone-ctrl-item">
+                <span class="phone-joy-icon" aria-hidden="true"><span></span></span>
+                <div>
+                  <strong>Joystick táctil</strong>
+                  <p>Mueve y apunta tu dummy en cualquier dirección.</p>
+                </div>
+              </div>
+              <div class="phone-ctrl-item">
+                <span class="key-blob key-pill-sm">GOLPE</span>
+                <div>
+                  <strong>← Golpe / Golpe →</strong>
+                  <p>Pega con el brazo izquierdo o derecho.</p>
+                </div>
+              </div>
+              <div class="phone-ctrl-item">
+                <span class="key-blob key-pill-sm">SALTAR</span>
+                <div>
+                  <strong>↑ Saltar · ↓ Agachar · R Recoger</strong>
+                  <p>Salta, agáchate, recoge poderes o inicia un desafío.</p>
+                </div>
+              </div>
+              <div class="phone-ctrl-item">
+                <span class="phone-hex-icon" aria-hidden="true">B / ESP</span>
+                <div>
+                  <strong>Hexágonos de poder y desafíos</strong>
+                  <p>Toca los hexágonos para activar poderes. Tu vida y los desafíos aparecen en tu celular sin interrumpir la partida.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="scroll-hint hidden" aria-hidden="true">↓ DESLIZA PARA VER MAS</div>
+
+        <div class="blob-footer">
+          <button id="btn-howto-prev-2" class="groovy-link muted">&lt; ATRAS</button>
+          <button id="btn-howto-next-2" class="groovy-link">NEXT &gt;</button>
+        </div>
+      </div>
+
+      <!-- Paso 3: Poderes -->
+      <div id="howto-step-3" class="howto-step hidden">
+        <h2 class="groovy-title">PODERES</h2>
+        <div class="blob-scroll">
+          <div id="powers-showcase-list" class="powers-grid"></div>
+        </div>
+        <div class="scroll-hint hidden" aria-hidden="true">↓ DESLIZA PARA VER MAS</div>
+        <div class="blob-footer">
+          <button id="btn-howto-prev-3" class="groovy-link muted">&lt; ATRAS</button>
+          <button id="btn-howto-play" class="groovy-link">PLAY &gt;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4A. MODO LOCAL -->
+  <section id="screen-local-lobby" class="screen beam-screen hidden">
+    <div class="blob-panel local-panel">
+      <h2 class="groovy-title">LOCAL</h2>
+      <div class="blob-scroll">
+        <div class="local-code-block">
+          <div class="local-code-row">
+            <span class="groovy-label">CODIGO:</span>
+            <span id="local-room-code" class="big-code">-----</span>
+            <button id="btn-copy-local-url" class="pill-btn small">COPIAR LINK</button>
+          </div>
+          <p class="local-url-text">
+            Celular: <strong id="local-controller-url">http://localhost:3000/play</strong>
+          </p>
+        </div>
+
+        <div class="local-mid-grid">
+          <div>
+            <h3 class="section-sub">JUGADORES (<span id="local-player-count">0</span>/10)</h3>
+            <ul id="local-players-list" class="player-list"></ul>
+          </div>
+          <div>
+            <h3 class="section-sub">REGLAS</h3>
+            <label class="field compact">
+              <span>Coronas para ganar</span>
+              <input id="local-rounds-input" type="number" min="1" max="10" value="3" />
+            </label>
+            <span class="small-note">Excluir poderes:</span>
+            <div id="local-exclude-list" class="power-exclude-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="blob-footer">
+        <button id="btn-local-leave" class="groovy-link muted">&lt; SALIR</button>
+        <span id="local-status-text" class="small-note">Mínimo 2 jugadores</span>
+        <button id="btn-local-start" class="groovy-link" disabled>PLAY &gt;</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4B. MODO ONLINE -->
+  <section id="screen-online-menu" class="screen beam-screen hidden">
+    <div class="blob-panel online-menu-panel">
+      <h2 class="groovy-title">ONLINE</h2>
+      <div class="blob-scroll">
+        <label class="field">
+          <span>Tu apodo</span>
+          <input id="input-nickname" type="text" maxlength="18" placeholder="ABCD" autocomplete="off" />
+        </label>
+
+        <div class="menu-grid">
+          <div class="subcard">
+            <h3>SALA PRIVADA</h3>
+            <label class="field compact">
+              <span>Coronas para ganar</span>
+              <input id="input-rounds" type="number" min="1" max="10" value="3" />
+            </label>
+            <button id="btn-create-private" class="pill-btn primary">CREAR SALA</button>
+
+            <div class="divider">o únete con código</div>
+            <div class="inline-row">
+              <input id="input-room-code" type="text" maxlength="6" placeholder="CODIGO" autocomplete="off" />
+              <button id="btn-join-private" class="pill-btn small secondary">UNIRSE</button>
+            </div>
+          </div>
+
+          <div class="subcard">
+            <h3>SALA PUBLICA</h3>
+            <label class="field compact">
+              <span>Jugadores (2–10)</span>
+              <select id="select-public-size">
+                <option value="2">2 jugadores</option>
+                <option value="3">3 jugadores</option>
+                <option value="4" selected>4 jugadores</option>
+                <option value="5">5 jugadores</option>
+                <option value="6">6 jugadores</option>
+                <option value="7">7 jugadores</option>
+                <option value="8">8 jugadores</option>
+                <option value="9">9 jugadores</option>
+                <option value="10">10 jugadores</option>
+              </select>
+            </label>
+            <button id="btn-join-public" class="pill-btn accent">BUSCAR SALA</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="blob-footer">
+        <button id="btn-online-back" class="groovy-link muted">&lt; VOLVER</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4C. LOBBY DE SALA ONLINE -->
+  <section id="screen-lobby" class="screen overlay-panel hidden">
+    <div class="blob-panel lobby-panel">
+      <div class="lobby-header">
+        <div>
+          <h2 id="lobby-title" class="groovy-title small-title">ONLINE</h2>
+          <div class="room-code-row">
+            <span class="groovy-label sm">CODIGO:</span>
+            <strong id="lobby-code" class="big-code sm">-----</strong>
+            <button id="btn-copy-invite" class="pill-btn small secondary">COPIAR LINK</button>
+            <span id="lobby-wait-timer" class="badge hidden"></span>
+          </div>
+        </div>
+        <button id="btn-leave-room" class="groovy-link muted sm">SALIR</button>
+      </div>
+
+      <div class="blob-scroll">
+        <div class="lobby-body">
+          <div class="lobby-col">
+            <h3 class="section-sub">JUGADORES (<span id="lobby-player-count">0</span>/10)</h3>
+            <ul id="lobby-players" class="player-list"></ul>
+
+            <h4 class="section-sub-sm">COLOR</h4>
+            <div id="color-picker" class="color-picker"></div>
+
+            <label class="mic-toggle">
+              <input id="toggle-mic" type="checkbox" />
+              <span>Micrófono en partida</span>
+            </label>
+          </div>
+
+          <div class="lobby-col">
+            <div id="host-rules-box" class="subcard">
+              <h3>REGLAS</h3>
+              <label class="field compact">
+                <span>Coronas para ganar</span>
+                <input id="lobby-rounds" type="number" min="1" max="10" value="3" />
+              </label>
+              <span class="small-note">Excluir poderes:</span>
+              <div id="exclude-powers-list" class="power-exclude-grid"></div>
+            </div>
+
+            <h3 class="section-sub">CHAT</h3>
+            <div id="chat-messages" class="chat-box"></div>
+            <form id="chat-form" class="inline-row">
+              <input id="chat-input" type="text" maxlength="200" placeholder="Mensaje..." autocomplete="off" />
+              <button type="submit" class="pill-btn small secondary">ENVIAR</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="blob-footer">
+        <span id="lobby-status-text" class="small-note">Mínimo 2 jugadores</span>
+        <button id="btn-start-match" class="groovy-link">PLAY &gt;</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. HUD EN PARTIDA -->
+  <section id="hud-game" class="hidden">
+    <div class="hud-top-right">
+      <div class="players-pill">PLAYERS: <span id="hud-alive-num">0</span></div>
+      <div id="hud-sudden-death" class="sudden-badge hidden">MUERTE SUBITA</div>
+    </div>
+
+    <div id="hud-personal-stats">
+      <div class="hud-bottom-left">
+        <div id="hud-status-pills" class="status-pills"></div>
+        <div class="hp-skew-outer" aria-label="Barra de vida">
+          <div id="hud-hp-fill" class="hp-skew-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-right">
+        <div id="slot-basic" class="hex-slot hex-basic" title="Poder básico (B)">
+          <div class="hex-inner">
+            <div id="slot-basic-fill" class="hex-liquid"></div>
+            <div class="hex-content">
+              <span class="hex-key">B</span>
+              <div id="slot-basic-icon" class="hex-icon"></div>
+            </div>
+          </div>
+        </div>
+        <div id="slot-challenge" class="hex-slot hex-challenge" title="Poder de desafío (Espacio)">
+          <div class="hex-inner">
+            <div id="slot-challenge-fill" class="hex-liquid"></div>
+            <div class="hex-content">
+              <span class="hex-key">ESP</span>
+              <div id="slot-challenge-icon" class="hex-icon"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="interact-prompt" class="interact-prompt hidden">Pulsa <strong>R</strong></div>
+    <div id="spectator-banner" class="spectator-banner hidden">Eliminado — Observando</div>
+
+    <div id="challenge-modal" class="challenge-modal hidden">
+      <div class="blob-panel challenge-panel">
+        <h2 id="challenge-title" class="groovy-title">DESAFIO</h2>
+        <div class="challenge-timer-bar"><div id="challenge-timer-fill" class="challenge-timer-fill"></div></div>
+        <div id="challenge-body" class="blob-scroll"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. MARCADOR ENTRE RONDAS -->
+  <section id="screen-scoreboard" class="screen beam-screen hidden">
+    <div class="scoreboard-stage">
+      <p id="scoreboard-winner-line" class="scoreboard-subtitle"></p>
+      <div id="scoreboard-rows" class="crown-rows"></div>
+      <div class="wait-bar-track">
+        <div id="wait-bar-fill" class="wait-bar-fill"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. VICTORIA -->
+  <section id="screen-victory" class="screen beam-screen hidden">
+    <div class="blob-panel victory-panel">
+      <h2 class="groovy-title">VICTORIA</h2>
+      <div class="blob-scroll">
+        <p id="victory-winner" class="victory-name"></p>
+        <div id="victory-rows" class="crown-rows compact"></div>
+        <h3 class="section-sub">HISTORIAL</h3>
+        <ul id="victory-history" class="history-list"></ul>
+      </div>
+      <div class="blob-footer center">
+        <button id="btn-back-lobby" class="groovy-link">LOBBY &gt;</button>
+        <button id="btn-back-menu" class="groovy-link muted">MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
