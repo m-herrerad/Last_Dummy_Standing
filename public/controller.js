@@ -91,12 +91,24 @@ PLAYER_COLORS.forEach((hex) => {
   colorPickerEl.appendChild(b);
 });
 
-document.getElementById('btn-ctrl-join').addEventListener('click', () => {
+function joinLocalRoom() {
   const nickname = inputNick.value.trim() || 'Dummy';
   const code = inputCode.value.trim().toUpperCase();
   if (!code) return showToast('Escribe el código de la pantalla.');
   socket.emit('join_local_controller', { nickname, code });
+}
+
+document.getElementById('btn-ctrl-join').addEventListener('click', joinLocalRoom);
+[inputNick, inputCode].forEach((inp) => {
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      joinLocalRoom();
+    }
+  });
 });
+
+socket.on('connect_error', () => showToast('Conectando con la sala...'));
 
 document.getElementById('btn-ctrl-leave').addEventListener('click', () => {
   socket.emit('leave_room');

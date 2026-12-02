@@ -6,8 +6,13 @@ const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 3000;
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
-const io = new Server(server);
+const io = new Server(server, {
+  cors: { origin: '*' },
+  pingInterval: 10000,
+  pingTimeout: 25000,
+});
 
 function getLanAddress() {
   const nets = os.networkInterfaces();
@@ -26,8 +31,16 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
 
-// Local Wi-Fi URL info so phones can join Local mode easily
-app.get('/api/network-info', (_req, res) => {
+// Controller URL info: use public domain on Render/cloud, or Wi-Fi LAN IP when running locally
+app.get('/api/network-info', (req, res) => {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+  const hostOnly = host.replace(/:\d+$/, '').toLowerCase();
+  const isLocalHost = !hostOnly || hostOnly === 'localhost' || hostOnly === '127.0.0.1' || hostOnly === '::1';
+
+  if (!isLocalHost) {
+    return res.json({ ip: hostOnly, port: Number(PORT), controllerUrl: `${proto}://${host}/play` });
+  }
   const ip = getLanAddress();
   res.json({ ip, port: Number(PORT), controllerUrl: `http://${ip}:${PORT}/play` });
 });
@@ -36,7 +49,7 @@ app.get('/api/network-info', (_req, res) => {
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
 
 // Dedicated mobile controller route for Local mode
-app.get('/play', (_req, res) => {
+app.get(['/play', '/play/'], (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'controller.html'));
 });
 

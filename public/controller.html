@@ -4,9 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Control — Last Dummy Standing</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="/styles.css" />
   <style>
-    body { touch-action: none; }
     .ctrl-screen {
       position: fixed;
       inset: 0;
@@ -22,6 +21,7 @@
       padding: 36px 34px;
     }
     .gamepad-root {
+      touch-action: none;
       position: fixed;
       inset: 0;
       background: #000000;
@@ -254,6 +254,6 @@
   </section>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="controller.js"></script>
+  <script src="/controller.js"></script>
 </body>
 </html>

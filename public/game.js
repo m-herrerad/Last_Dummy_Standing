@@ -195,13 +195,16 @@ let localStream = null;
 const peerConnections = new Map();
 const remoteAudios = new Map();
 
-// Fetch LAN address for Local phone controller URL
-fetch('/api/network-info')
-  .then((r) => r.json())
-  .then((info) => {
-    if (info?.controllerUrl) lanControllerBaseUrl = info.controllerUrl;
-  })
-  .catch(() => {});
+// On Render/public domains always keep window.location.origin/play; only use LAN IP on localhost!
+const isLocalDevHost = ['localhost', '127.0.0.1', '::1', ''].includes(window.location.hostname);
+if (isLocalDevHost) {
+  fetch('/api/network-info')
+    .then((r) => r.json())
+    .then((info) => {
+      if (info?.controllerUrl) lanControllerBaseUrl = info.controllerUrl;
+    })
+    .catch(() => {});
+}
 
 // ============================================================================
 // DOM References
