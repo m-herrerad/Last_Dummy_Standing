@@ -15,6 +15,8 @@ const POWER_MAX_USES = {
   planta_carnivora: 5,
 };
 
+const DASH_ICON = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="10 12 24 24 10 36"/><polyline points="24 12 38 24 24 36"/></svg>`;
+
 const POWER_ICONS = {
   rayo_docil: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M27 5L11 26h12l-3 17 17-22H25l2-16z" fill="currentColor" fill-opacity="0.22"/></svg>`,
   salto_hueco: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="24" cy="36" rx="16" ry="6" fill="currentColor" fill-opacity="0.2"/><path d="M12 28C15 11 33 11 36 28"/><polyline points="30 23 36 28 40 21"/></svg>`,
@@ -32,7 +34,7 @@ let challengeInterval = null;
 let cageAnimInterval = null;
 let challengeTimeouts = [];
 
-const joyState = { useJoy: true, joyX: 0, joyZ: 0, jump: false, crouch: false };
+const joyState = { useJoy: true, joyX: 0, joyZ: 0, jump: false, crouch: false, dash: false };
 
 // DOM
 const toastEl = document.getElementById('toast');
@@ -53,6 +55,10 @@ const gpStatusPills = document.getElementById('gp-status-pills');
 const gpDeadOverlay = document.getElementById('gp-dead-overlay');
 const gpInteractBtn = document.getElementById('gp-interact');
 
+const gpSlotDash = document.getElementById('gp-slot-dash');
+const gpDashFill = document.getElementById('gp-dash-fill');
+const gpDashIcon = document.getElementById('gp-dash-icon');
+if (gpDashIcon) gpDashIcon.innerHTML = DASH_ICON;
 const gpSlotBasic = document.getElementById('gp-slot-basic');
 const gpBasicFill = document.getElementById('gp-basic-fill');
 const gpBasicIcon = document.getElementById('gp-basic-icon');
@@ -152,8 +158,10 @@ function resetJoy() {
   joyState.joyZ = 0;
   joyState.jump = false;
   joyState.crouch = false;
+  joyState.dash = false;
   document.getElementById('gp-jump')?.classList.remove('pressed');
   document.getElementById('gp-crouch')?.classList.remove('pressed');
+  gpSlotDash?.classList.remove('dashing');
   socket.emit('player_input', joyState);
 }
 
@@ -221,6 +229,23 @@ const releaseCrouch = () => {
 };
 btnCrouch.addEventListener('pointerup', releaseCrouch);
 btnCrouch.addEventListener('pointercancel', releaseCrouch);
+
+if (gpSlotDash) {
+  gpSlotDash.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    joyState.dash = true;
+    gpSlotDash.classList.add('dashing');
+    sendJoy();
+  });
+  const releaseDash = () => {
+    joyState.dash = false;
+    gpSlotDash.classList.remove('dashing');
+    sendJoy();
+  };
+  gpSlotDash.addEventListener('pointerup', releaseDash);
+  gpSlotDash.addEventListener('pointercancel', releaseDash);
+  gpSlotDash.addEventListener('pointerleave', releaseDash);
+}
 
 gpInteractBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -619,6 +644,16 @@ socket.on('game_state', (state) => {
   gpHpFill.style.width = `${Math.max(0, Math.min(100, me.hp))}%`;
   gpDeadOverlay.classList.toggle('hidden', me.alive);
   gpInteractBtn.classList.toggle('interact-ready', Boolean(me.canInteract));
+
+  const dashPct = Math.max(0, Math.min(100, ((me.dashCharge ?? 3) / (me.dashMax || 3)) * 100));
+  if (gpDashFill) gpDashFill.style.height = `${dashPct}%`;
+  if (gpSlotDash) {
+    gpSlotDash.classList.toggle('active', (me.dashCharge ?? 3) >= 0.85);
+    gpSlotDash.classList.toggle('dashing', Boolean(me.dashing));
+  }
+  if (me.hitFlash && navigator.vibrate) {
+    try { navigator.vibrate(35); } catch {}
+  }
 
   if (me.basicPower) {
     gpSlotBasic.classList.add('active');

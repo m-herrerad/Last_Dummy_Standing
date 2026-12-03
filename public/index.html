@@ -109,28 +109,30 @@
                   <span class="key-blob">S</span>
                   <span class="key-blob">D</span>
                 </div>
-                <p class="key-caption">Moverse por la isla (con el mouse apuntas la flecha)</p>
+                <p class="key-caption">Moverse por la isla (mouse apunta la flecha). <strong>Doble W rápido y mantener:</strong> Dash para correr (3 cargas recargables).</p>
               </div>
 
               <div class="key-cluster">
-                <div class="key-row"><span class="key-blob">↑</span></div>
                 <div class="key-row">
                   <span class="key-blob">←</span>
-                  <span class="key-blob">↓</span>
                   <span class="key-blob">→</span>
                 </div>
-                <p class="key-caption">↑ Saltar · ↓ Agachar · ← / → Golpear con los brazos</p>
+                <p class="key-caption"><strong>← Golpe duro:</strong> cachetada de cerca que manda lejos al rival.<br /><strong>→ Golpe pasito:</strong> ataque a distancia que hace daño sin mandarlo a volar.</p>
               </div>
             </div>
 
             <div class="controls-bottom-row">
               <div class="space-cluster">
-                <span class="key-blob key-space">ESPACIO</span>
-                <p class="key-caption">Usar poder de desafío</p>
+                <div class="key-row">
+                  <span class="key-blob key-space">ESPACIO</span>
+                  <span class="key-blob key-shift">SHIFT</span>
+                </div>
+                <p class="key-caption"><strong>ESPACIO:</strong> Saltar · <strong>SHIFT:</strong> Agacharse</p>
               </div>
               <div class="extra-keys">
+                <div><span class="key-blob key-sm">Q</span> Usar poder básico</div>
+                <div><span class="key-blob key-sm">E</span> Usar poder de desafío</div>
                 <div><span class="key-blob key-sm">R</span> Recoger poder / iniciar desafío</div>
-                <div><span class="key-blob key-sm">B</span> Usar poder básico</div>
               </div>
             </div>
           </div>
@@ -149,10 +151,10 @@
                 </div>
               </div>
               <div class="phone-ctrl-item">
-                <span class="key-blob key-pill-sm">GOLPE</span>
+                <span class="key-blob key-pill-sm">DURO</span>
                 <div>
-                  <strong>← Golpe / Golpe →</strong>
-                  <p>Pega con el brazo izquierdo o derecho.</p>
+                  <strong>← Duro / Pasito →</strong>
+                  <p><strong>← Duro</strong> es la cachetada fuerte que manda lejos; <strong>Pasito →</strong> golpea a distancia sin mandarlo a volar.</p>
                 </div>
               </div>
               <div class="phone-ctrl-item">
@@ -163,10 +165,10 @@
                 </div>
               </div>
               <div class="phone-ctrl-item">
-                <span class="phone-hex-icon" aria-hidden="true">B / ESP</span>
+                <span class="phone-hex-icon" aria-hidden="true">DASH</span>
                 <div>
-                  <strong>Hexágonos de poder y desafíos</strong>
-                  <p>Toca los hexágonos para activar poderes. Tu vida y los desafíos aparecen en tu celular sin interrumpir la partida.</p>
+                  <strong>Dash y hexágonos de poder (Q / E)</strong>
+                  <p>Mantén el hexágono de <strong>Dash</strong> para correr (3 cargas recargables) y toca <strong>Q / E</strong> para activar tus poderes. Tu vida y desafíos aparecen en tu celular.</p>
                 </div>
               </div>
             </div>
@@ -364,20 +366,29 @@
       </div>
 
       <div class="hud-bottom-right">
-        <div id="slot-basic" class="hex-slot hex-basic" title="Poder básico (B)">
+        <div id="slot-dash" class="hex-slot hex-dash active" title="Dash — doble W rápido y mantener (3 cargas recargables)">
+          <div class="hex-inner">
+            <div id="slot-dash-fill" class="hex-liquid" style="height:100%;"></div>
+            <div class="hex-content">
+              <span class="hex-key">WW</span>
+              <div id="slot-dash-icon" class="hex-icon"></div>
+            </div>
+          </div>
+        </div>
+        <div id="slot-basic" class="hex-slot hex-basic" title="Poder básico (Q)">
           <div class="hex-inner">
             <div id="slot-basic-fill" class="hex-liquid"></div>
             <div class="hex-content">
-              <span class="hex-key">B</span>
+              <span class="hex-key">Q</span>
               <div id="slot-basic-icon" class="hex-icon"></div>
             </div>
           </div>
         </div>
-        <div id="slot-challenge" class="hex-slot hex-challenge" title="Poder de desafío (Espacio)">
+        <div id="slot-challenge" class="hex-slot hex-challenge" title="Poder de desafío (E)">
           <div class="hex-inner">
             <div id="slot-challenge-fill" class="hex-liquid"></div>
             <div class="hex-content">
-              <span class="hex-key">ESP</span>
+              <span class="hex-key">E</span>
               <div id="slot-challenge-icon" class="hex-icon"></div>
             </div>
           </div>

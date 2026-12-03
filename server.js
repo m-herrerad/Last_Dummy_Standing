@@ -439,10 +439,14 @@ function startRound(room) {
     p.punchSide = 1;
     p.eyeBombFuse = 0;
     p.eyeBombHolder = false;
+    p.dashCharge = 3.0;
+    p.dashActive = false;
+    p.dashFxTimer = 0;
+    p.hitFlashTimer = 0;
     p.input = {
       w: false, a: false, s: false, d: false,
       joyX: 0, joyZ: 0, useJoy: false,
-      jump: false, crouch: false, yaw: p.yaw,
+      jump: false, crouch: false, dash: false, yaw: p.yaw,
     };
   });
 
@@ -454,16 +458,24 @@ function startRound(room) {
   });
 }
 
+function emitFx(room, fx) {
+  io.to(room.code).emit('combat_fx', fx);
+}
+
 function applyDamage(room, target, amount, sourceId = null) {
   if (!target || !target.alive || amount <= 0) return;
-  if (target.shieldTimer > 0) return; // 15s challenge shield immunity!
+  if (target.shieldTimer > 0) return; // Challenge shield immunity!
   target.hp = Math.max(0, target.hp - amount);
+  if (amount >= 0.2) {
+    target.hitFlashTimer = Math.max(target.hitFlashTimer || 0, 0.24);
+  }
   if (target.hp <= 0) {
     target.alive = false;
     target.basicPower = null;
     target.challengePower = null;
     target.eyeBombHolder = false;
     target.eyeBombFuse = 0;
+    emitFx(room, { kind: 'ko_burst', x: target.x, y: target.y + 1.2, z: target.z, color: target.color });
     io.to(room.code).emit('player_eliminated', {
       id: target.id,
       nickname: target.nickname,
@@ -577,6 +589,7 @@ function useBasicPower(room, player, socket = null) {
       radius: 4.8,
       ttl: 30.0,
     });
+    emitFx(room, { kind: 'crater_slam', x: player.x, y: ISLAND_TOP_Y + 0.1, z: player.z, color: '#88f8a8' });
     const fx = Math.sin(player.yaw);
     const fz = Math.cos(player.yaw);
     player.vx = fx * 32;
@@ -585,16 +598,20 @@ function useBasicPower(room, player, socket = null) {
   } else if (key === 'mina') {
     const fx = Math.sin(player.yaw);
     const fz = Math.cos(player.yaw);
+    const mx = player.x + fx * 2.5;
+    const mz = player.z + fz * 2.5;
     room.traps.push({
       id: nextId('trap'),
       kind: 'mina',
       ownerId: player.id,
-      x: player.x + fx * 2.2,
-      z: player.z + fz * 2.2,
-      radius: 2.2,
-      armDelay: 1.0,
-      ttl: 30.0,
+      x: mx,
+      z: mz,
+      radius: 3.2,
+      armDelay: 0.45,
+      ownerSafe: 1.6,
+      ttl: 35.0,
     });
+    emitFx(room, { kind: 'mine_plant', x: mx, y: ISLAND_TOP_Y + 0.15, z: mz, color: '#f25e8b' });
   } else if (key === 'espinas') {
     const fx = Math.sin(player.yaw);
     const fz = Math.cos(player.yaw);
@@ -726,17 +743,37 @@ function handleInteract(room, player, socket) {
   }
 }
 
-// New calibrated melee damage: -1.0 very close, -0.5 medium/glancing
+// Left = Heavy slap (close range, sends opponent flying!); Right = Light ranged poke (hurts from afar, no launch!)
 function handleMelee(room, player, side) {
   if (!player.alive || player.shieldTimer > 0 || player.punchCooldown > 0) return;
-  player.punchCooldown = 0.42;
+  const isHeavy = side === 'left';
+  player.punchCooldown = isHeavy ? 0.44 : 0.34;
   player.punchAnim = 0.32;
-  player.punchSide = side === 'left' ? -1 : 1;
+  player.punchSide = isHeavy ? -1 : 1;
 
   const fx = Math.sin(player.yaw);
   const fz = Math.cos(player.yaw);
-  const hitX = player.x + fx * 2.1;
-  const hitZ = player.z + fz * 2.1;
+
+  if (!isHeavy) {
+    // Golpe pasito a distancia: fast aimed jab wave that hurts without launching!
+    room.projectiles.push({
+      id: nextId('proj'),
+      kind: 'jab',
+      ownerId: player.id,
+      color: player.color,
+      x: player.x + fx * 1.6,
+      y: player.y + 1.45,
+      z: player.z + fz * 1.6,
+      vx: fx * 44,
+      vz: fz * 44,
+      ttl: 0.30,
+    });
+    return;
+  }
+
+  // Golpe duro / cachetada: close range, strong knockback that sends rival flying!
+  const hitX = player.x + fx * 2.2;
+  const hitZ = player.z + fz * 2.2;
 
   for (const other of room.players.values()) {
     if (other.id === player.id || !other.alive || other.shieldTimer > 0) continue;
@@ -745,20 +782,29 @@ function handleMelee(room, player, side) {
     const dBody = Math.hypot(dx, dz);
     const facingDot = dBody > 0.01 ? (dx * fx + dz * fz) / dBody : 1;
     const dHit = Math.hypot(other.x - hitX, other.z - hitZ);
-    if (facingDot > 0.35 && dHit < 2.6 && Math.abs(other.y - player.y) < 2.6) {
-      const dmg = dBody <= 2.5 ? 1.0 : 0.5; // -1 very close, -0.5 further away
+    if (facingDot > 0.32 && dHit < 2.9 && Math.abs(other.y - player.y) < 2.7) {
+      const dmg = dBody <= 2.7 ? 1.0 : 0.5;
       applyDamage(room, other, dmg, player.id);
-      const kb = dBody <= 2.5 ? 14.5 : 9.5;
+      const kb = dBody <= 2.7 ? 24.5 : 17.5;
       other.vx += fx * kb;
       other.vz += fz * kb;
-      other.vy = Math.max(other.vy, 3.6);
+      other.vy = Math.max(other.vy, 7.6);
+      emitFx(room, {
+        kind: 'melee_heavy',
+        x: other.x,
+        y: other.y + 1.4,
+        z: other.z,
+        color: player.color,
+        targetId: other.id,
+      });
     }
   }
 
   for (let i = room.walls.length - 1; i >= 0; i--) {
     const w = room.walls[i];
-    if (Math.hypot(w.x - hitX, w.z - hitZ) < 2.8) {
-      w.hp -= 20;
+    if (Math.hypot(w.x - hitX, w.z - hitZ) < 2.9) {
+      w.hp -= 24;
+      emitFx(room, { kind: 'melee_light', x: w.x, y: ISLAND_TOP_Y + 1.2, z: w.z, color: '#88f8a8' });
       if (w.hp <= 0) room.walls.splice(i, 1);
     }
   }
@@ -857,10 +903,13 @@ function tickRoom(room) {
     if (p.punchCooldown > 0) p.punchCooldown = Math.max(0, p.punchCooldown - DT);
     if (p.punchAnim > 0) p.punchAnim = Math.max(0, p.punchAnim - DT);
     if (p.slowTimer > 0) p.slowTimer = Math.max(0, p.slowTimer - DT);
+    if (p.hitFlashTimer > 0) p.hitFlashTimer = Math.max(0, p.hitFlashTimer - DT);
+    if (p.dashFxTimer > 0) p.dashFxTimer = Math.max(0, p.dashFxTimer - DT);
 
     if (p.shieldTimer > 0) {
       p.vx = 0;
       p.vz = 0;
+      p.dashActive = false;
       p.shieldTimer = Math.max(0, p.shieldTimer - DT);
       if (p.shieldTimer <= 0 && p.challenge) {
         const lm = room.landmarks.find((l) => l.id === p.challenge.landmarkId);
@@ -876,7 +925,34 @@ function tickRoom(room) {
     p.yaw = Number.isFinite(inp.yaw) ? inp.yaw : p.yaw;
     p.crouching = Boolean(inp.crouch);
 
+    // Rechargeable Dash: max 3.0 (3 uses), recharges 1.0 every 10s (0.1/s) while not dashing
+    const wantsDash = Boolean(inp.dash) && !p.crouching;
+    if (wantsDash) {
+      if (!p.dashActive && p.dashCharge >= 0.85) {
+        p.dashActive = true;
+        p.dashCharge = Math.max(0, p.dashCharge - 0.45);
+        const dfx = Math.sin(p.yaw);
+        const dfz = Math.cos(p.yaw);
+        p.vx += dfx * 13.5;
+        p.vz += dfz * 13.5;
+        p.dashFxTimer = 0.16;
+        emitFx(room, { kind: 'dash_burst', x: p.x, y: p.y + 0.9, z: p.z, color: p.color });
+      }
+      if (p.dashActive) {
+        p.dashCharge = Math.max(0, p.dashCharge - 0.65 * DT);
+        if (p.dashFxTimer <= 0) {
+          p.dashFxTimer = 0.22;
+          emitFx(room, { kind: 'dash_burst', x: p.x, y: p.y + 0.7, z: p.z, color: p.color });
+        }
+        if (p.dashCharge <= 0) p.dashActive = false;
+      }
+    } else {
+      p.dashActive = false;
+      p.dashCharge = Math.min(3.0, (p.dashCharge ?? 3.0) + 0.1 * DT);
+    }
+
     let speed = 15.5;
+    if (p.dashActive) speed *= 1.82;
     if (p.eyeBombHolder) speed *= 1.38;
     if (p.slowTimer > 0) speed *= 0.52;
     if (p.crouching) speed *= 0.55;
@@ -1014,14 +1090,24 @@ function tickRoom(room) {
         p.eyeBombHolder = false;
         p.eyeBombFuse = 0;
         applyDamage(room, p, 10.0, p.id); // Direct challenge blast: -10 max
-        p.vy = 9.0;
-        // Glancing splash to anyone right next to the explosion
+        const ang = Math.random() * Math.PI * 2;
+        p.vx += Math.cos(ang) * 18;
+        p.vz += Math.sin(ang) * 18;
+        p.vy = 15.0;
+        emitFx(room, { kind: 'eyebomb_boom', x: p.x, y: p.y + 1.1, z: p.z, color: '#f4a867', targetId: p.id });
+        // Blast splash sends everyone nearby flying!
         for (const other of playersList) {
           if (other.id === p.id || !other.alive || other.shieldTimer > 0) continue;
-          const d = Math.hypot(other.x - p.x, other.z - p.z);
-          if (d < 5.5) {
-            const directness = Math.max(0.25, 1 - d / 5.5);
+          const dx = other.x - p.x;
+          const dz = other.z - p.z;
+          const d = Math.hypot(dx, dz);
+          if (d < 6.5) {
+            const directness = Math.max(0.3, 1 - d / 6.5);
             applyDamage(room, other, 10.0 * directness, p.id);
+            const dist = d || 1;
+            other.vx += (dx / dist) * 25 * directness;
+            other.vz += (dz / dist) * 25 * directness;
+            other.vy = Math.max(other.vy, 12.5 * directness);
           }
         }
       }
@@ -1033,30 +1119,45 @@ function tickRoom(room) {
     const tr = room.traps[i];
     tr.ttl -= DT;
     if (tr.armDelay > 0) tr.armDelay -= DT;
+    if (tr.ownerSafe > 0) tr.ownerSafe -= DT;
     if (tr.ttl <= 0) {
       room.traps.splice(i, 1);
       continue;
     }
 
     if (tr.kind === 'mina' && tr.armDelay <= 0) {
-      let detonated = false;
+      let triggered = false;
       for (const p of playersList) {
         if (!p.alive || p.shieldTimer > 0) continue;
+        if (p.id === tr.ownerId && tr.ownerSafe > 0) continue;
         const d = Math.hypot(p.x - tr.x, p.z - tr.z);
-        if (d < tr.radius && p.y <= ISLAND_TOP_Y + 0.6) {
-          const directness = Math.max(0.35, 1 - d / tr.radius);
-          applyDamage(room, p, 5.0 * directness, tr.ownerId); // max -5 direct hit!
-          const dx = p.x - tr.x;
-          const dz = p.z - tr.z;
-          const dist = Math.hypot(dx, dz) || 1;
-          p.vx += (dx / dist) * 18;
-          p.vz += (dz / dist) * 18;
-          p.vy = 8.5;
-          p.slowTimer = 30.0;
-          detonated = true;
+        if (d < tr.radius && p.y <= ISLAND_TOP_Y + 0.9) {
+          triggered = true;
+          break;
         }
       }
-      if (detonated) room.traps.splice(i, 1);
+      if (triggered) {
+        const blastR = 5.4;
+        emitFx(room, { kind: 'mine_boom', x: tr.x, y: ISLAND_TOP_Y + 0.4, z: tr.z, color: '#f25e8b' });
+        for (const p of playersList) {
+          if (!p.alive || p.shieldTimer > 0) continue;
+          const dx = p.x - tr.x;
+          const dz = p.z - tr.z;
+          const d = Math.hypot(dx, dz);
+          if (d < blastR) {
+            const directness = Math.max(0.4, 1 - d / blastR);
+            applyDamage(room, p, 5.0 * directness, tr.ownerId);
+            const dist = d > 0.05 ? d : 1;
+            const nx = d > 0.05 ? dx / dist : Math.sin(p.yaw);
+            const nz = d > 0.05 ? dz / dist : Math.cos(p.yaw);
+            p.vx += nx * (26 * directness + 6);
+            p.vz += nz * (26 * directness + 6);
+            p.vy = Math.max(p.vy, 14.5 * directness + 3.0);
+            p.slowTimer = Math.max(p.slowTimer, 18.0);
+          }
+        }
+        room.traps.splice(i, 1);
+      }
     } else if (tr.kind === 'espinas') {
       for (const p of playersList) {
         if (!p.alive || p.shieldTimer > 0) continue;
@@ -1074,7 +1175,7 @@ function tickRoom(room) {
     if (room.walls[i].ttl <= 0) room.walls.splice(i, 1);
   }
 
-  // Projectiles (challenge powers: max -10 depending on how direct the hit is!)
+  // Projectiles (challenge powers + right-button light ranged jab!)
   for (let i = room.projectiles.length - 1; i >= 0; i--) {
     const pr = room.projectiles[i];
     pr.ttl -= DT;
@@ -1088,20 +1189,34 @@ function tickRoom(room) {
       const d = Math.hypot(p.x - pr.x, p.z - pr.z);
       // Challenge shield physically blocks & absorbs incoming projectiles!
       if (p.shieldTimer > 0 && d < 2.6) {
+        emitFx(room, { kind: 'shield_block', x: pr.x, y: pr.y, z: pr.z, color: '#7ec7cf' });
         hit = true;
         break;
       }
       if (d < 2.2) {
         const owner = room.players.get(pr.ownerId);
-        if (pr.kind === 'planta' && owner && owner.alive) {
+        if (pr.kind === 'jab') {
+          // Golpe pasito a distancia: hurts with spark feedback, minimal flinch (does NOT launch!)
+          const dmg = d < 1.3 ? 1.0 : 0.5;
+          applyDamage(room, p, dmg, pr.ownerId);
+          const pSpeed = Math.hypot(pr.vx, pr.vz) || 1;
+          p.vx += (pr.vx / pSpeed) * 2.4;
+          p.vz += (pr.vz / pSpeed) * 2.4;
+          emitFx(room, { kind: 'melee_light', x: p.x, y: p.y + 1.4, z: p.z, color: pr.color || '#7ec7cf', targetId: p.id });
+        } else if (pr.kind === 'planta' && owner && owner.alive) {
           const directness = Math.max(0.4, 1 - d / 2.2);
           const ox = owner.x, oy = owner.y, oz = owner.z;
-          owner.x = p.x; owner.y = p.y; owner.z = p.z;
+          const px = p.x, py = p.y, pz = p.z;
+          owner.x = px; owner.y = py; owner.z = pz;
           p.x = ox; p.y = oy; p.z = oz;
+          p.vy = Math.max(p.vy, 5.5);
           applyDamage(room, p, 10.0 * directness, owner.id); // max -10 direct hit!
+          emitFx(room, { kind: 'planta_swap', x: px, y: py + 1.2, z: pz, color: '#7ec7cf' });
+          emitFx(room, { kind: 'planta_swap', x: ox, y: oy + 1.2, z: oz, color: '#88f8a8', targetId: p.id });
         } else if (pr.kind === 'eye_bomb') {
           p.eyeBombHolder = true;
           p.eyeBombFuse = Math.max(1.5, pr.fuse);
+          emitFx(room, { kind: 'melee_light', x: p.x, y: p.y + 1.6, z: p.z, color: '#f4a867', targetId: p.id });
         }
         hit = true;
         break;
@@ -1112,7 +1227,8 @@ function tickRoom(room) {
       for (let wIdx = room.walls.length - 1; wIdx >= 0; wIdx--) {
         const w = room.walls[wIdx];
         if (Math.hypot(w.x - pr.x, w.z - pr.z) < 2.2) {
-          w.hp -= 35;
+          w.hp -= pr.kind === 'jab' ? 12 : 35;
+          emitFx(room, { kind: 'melee_light', x: pr.x, y: pr.y, z: pr.z, color: '#88f8a8' });
           if (w.hp <= 0) room.walls.splice(wIdx, 1);
           hit = true;
           break;
@@ -1130,6 +1246,7 @@ function tickRoom(room) {
     cl.strikeAt -= DT;
     if (!cl.struck && cl.strikeAt <= 0) {
       cl.struck = true;
+      emitFx(room, { kind: 'lightning_strike', x: cl.x, y: ISLAND_TOP_Y, z: cl.z, color: '#72d3c0' });
       for (const target of playersList) {
         if (target.id === cl.casterId || !target.alive || target.shieldTimer > 0) continue;
         const d = Math.hypot(target.x - cl.x, target.z - cl.z);
@@ -1138,7 +1255,12 @@ function tickRoom(room) {
           const onFloor = target.y <= getFloorY(target.x, target.z, room.islandScale) + 0.25;
           applyDamage(room, target, (onFloor ? 5.0 : 3.2) * directness, cl.casterId);
           target.slowTimer = Math.max(target.slowTimer, 4.0);
-          target.vy = 6.5;
+          target.vy = 9.5;
+          const dx = target.x - cl.x;
+          const dz = target.z - cl.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          target.vx += (dx / dist) * 11;
+          target.vz += (dz / dist) * 11;
         }
       }
     }
@@ -1164,8 +1286,10 @@ function tickRoom(room) {
       croc.z += (dz / d) * 10.5 * DT;
       if (d < 2.2 && croc.biteCooldown <= 0) {
         applyDamage(room, nearest, 8.0, null);
-        nearest.vx += (dx / d) * 12;
-        nearest.vz += (dz / d) * 12;
+        nearest.vx += (dx / d) * 18;
+        nearest.vz += (dz / d) * 18;
+        nearest.vy = Math.max(nearest.vy, 7.5);
+        emitFx(room, { kind: 'melee_heavy', x: nearest.x, y: nearest.y + 1.2, z: nearest.z, color: '#f46e78', targetId: nearest.id });
         croc.biteCooldown = 1.1;
       }
     }
@@ -1210,6 +1334,10 @@ function tickRoom(room) {
         eyeBombHolder: p.eyeBombHolder,
         eyeBombFuse: p.eyeBombFuse,
         slowTimer: p.slowTimer,
+        dashCharge: p.dashCharge ?? 3.0,
+        dashMax: 3.0,
+        dashing: Boolean(p.dashActive),
+        hitFlash: p.hitFlashTimer > 0,
         canInteract,
       };
     }),
@@ -1270,10 +1398,14 @@ io.on('connection', (socket) => {
       punchSide: 1,
       eyeBombHolder: false,
       eyeBombFuse: 0,
+      dashCharge: 3.0,
+      dashActive: false,
+      dashFxTimer: 0,
+      hitFlashTimer: 0,
       input: {
         w: false, a: false, s: false, d: false,
         joyX: 0, joyZ: 0, useJoy: false,
-        jump: false, crouch: false, yaw: 0,
+        jump: false, crouch: false, dash: false, yaw: 0,
       },
     };
 
@@ -1472,6 +1604,7 @@ io.on('connection', (socket) => {
       joyZ: Number.isFinite(inp.joyZ) ? inp.joyZ : 0,
       jump: Boolean(inp.jump),
       crouch: Boolean(inp.crouch),
+      dash: Boolean(inp.dash),
       yaw: Number.isFinite(inp.yaw) ? inp.yaw : p.yaw,
     };
   });

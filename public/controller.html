@@ -140,9 +140,10 @@
       pointer-events: auto;
       cursor: pointer;
     }
-    .gp-hex-row .hex-basic { width: 92px; height: 84px; margin-right: -10px; }
-    .gp-hex-row .hex-challenge { width: 108px; height: 98px; }
-    .gp-hex-row .hex-icon svg { width: 32px; height: 32px; }
+    .gp-hex-row .hex-dash { width: 82px; height: 74px; margin-right: -10px; }
+    .gp-hex-row .hex-basic { width: 88px; height: 80px; margin-right: -10px; }
+    .gp-hex-row .hex-challenge { width: 102px; height: 92px; }
+    .gp-hex-row .hex-icon svg { width: 30px; height: 30px; }
     .gp-dead-overlay {
       position: fixed;
       inset: 0;
@@ -216,8 +217,8 @@
 
       <div class="gp-actions">
         <div class="gp-btn-row">
-          <button id="gp-punch-l" class="gp-btn">← GOLPE</button>
-          <button id="gp-punch-r" class="gp-btn">GOLPE →</button>
+          <button id="gp-punch-l" class="gp-btn" title="Cachetada fuerte que manda lejos">← DURO</button>
+          <button id="gp-punch-r" class="gp-btn" title="Golpe pasito a distancia">PASITO →</button>
         </div>
         <div class="gp-btn-row">
           <button id="gp-jump" class="gp-btn">↑ SALTAR</button>
@@ -225,11 +226,20 @@
           <button id="gp-interact" class="gp-btn">R RECOGER</button>
         </div>
         <div class="gp-hex-row">
+          <div id="gp-slot-dash" class="hex-slot hex-dash active" role="button" tabindex="0" title="Mantén para correr rápido">
+            <div class="hex-inner">
+              <div id="gp-dash-fill" class="hex-liquid" style="height:100%;"></div>
+              <div class="hex-content">
+                <span class="hex-key">DASH</span>
+                <div id="gp-dash-icon" class="hex-icon"></div>
+              </div>
+            </div>
+          </div>
           <div id="gp-slot-basic" class="hex-slot hex-basic" role="button" tabindex="0">
             <div class="hex-inner">
               <div id="gp-basic-fill" class="hex-liquid"></div>
               <div class="hex-content">
-                <span class="hex-key">B</span>
+                <span class="hex-key">Q</span>
                 <div id="gp-basic-icon" class="hex-icon"></div>
               </div>
             </div>
@@ -238,7 +248,7 @@
             <div class="hex-inner">
               <div id="gp-challenge-fill" class="hex-liquid"></div>
               <div class="hex-content">
-                <span class="hex-key">ESP</span>
+                <span class="hex-key">E</span>
                 <div id="gp-challenge-icon" class="hex-icon"></div>
               </div>
             </div>
