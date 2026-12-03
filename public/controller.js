@@ -525,13 +525,19 @@ socket.on('joined_room', ({ playerId, room }) => {
 
 function updateFromRoom(room) {
   const me = room.players.find((p) => p.id === myId);
+  const takenColors = new Set(room.players.filter((p) => p.id !== myId).map((p) => p.color));
+  Array.from(colorPickerEl.children).forEach((sw, idx) => {
+    const hex = PLAYER_COLORS[idx];
+    const isMine = Boolean(me && me.color === hex);
+    const isTaken = takenColors.has(hex);
+    sw.classList.toggle('selected', isMine);
+    sw.classList.toggle('taken', isTaken);
+    sw.disabled = isTaken;
+  });
   if (me) {
     myColor = me.color;
     gpColorDot.style.background = me.color;
     gpName.textContent = me.nickname;
-    Array.from(colorPickerEl.children).forEach((sw, idx) => {
-      sw.classList.toggle('selected', PLAYER_COLORS[idx] === me.color);
-    });
   }
   lobbyMsgEl.textContent = `Conectados: ${room.players.length}/10 · Esperando inicio en la pantalla principal...`;
 }

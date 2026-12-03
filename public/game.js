@@ -1380,11 +1380,18 @@ function renderOnlineLobby(room) {
     lobbyPlayersEl.appendChild(li);
   });
 
-  if (myPlayer) {
-    Array.from(colorPickerEl.children).forEach((sw, idx) => {
-      sw.classList.toggle('selected', PLAYER_COLORS[idx] === myPlayer.color);
-    });
-    if (showcasePlayerMesh) tintModel(showcasePlayerMesh, myPlayer.color);
+  const takenColors = new Set(room.players.filter((p) => p.id !== myId).map((p) => p.color));
+  Array.from(colorPickerEl.children).forEach((sw, idx) => {
+    const hex = PLAYER_COLORS[idx];
+    const isMine = Boolean(myPlayer && myPlayer.color === hex);
+    const isTaken = takenColors.has(hex);
+    sw.classList.toggle('selected', isMine);
+    sw.classList.toggle('taken', isTaken);
+    sw.disabled = isTaken;
+    sw.title = isTaken ? 'Color ocupado por otro jugador' : hex;
+  });
+  if (myPlayer && showcasePlayerMesh) {
+    tintModel(showcasePlayerMesh, myPlayer.color);
   }
 
   const isHostEditable = !room.isPublic && room.hostId === myId;
@@ -1624,6 +1631,68 @@ function syncMatchScene(state, tSec) {
     return grp;
   }
 
+  function createPinkPickupGlow(radius = 1.85) {
+    const g = new THREE.Group();
+    const innerGeo = new THREE.CircleGeometry(radius * 0.88, 32);
+    innerGeo.rotateX(-Math.PI / 2);
+    const innerMat = new THREE.MeshBasicMaterial({
+      color: '#f25e8b',
+      transparent: true,
+      opacity: 0.34,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const inner = new THREE.Mesh(innerGeo, innerMat);
+    inner.position.y = 0.05;
+    inner.renderOrder = 2;
+    g.add(inner);
+
+    const ringGeo = new THREE.RingGeometry(radius * 0.78, radius * 1.06, 36);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: '#ff6ca8',
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.y = 0.08;
+    ring.renderOrder = 3;
+    g.add(ring);
+
+    const outerGeo = new THREE.RingGeometry(radius * 1.06, radius * 1.38, 36);
+    outerGeo.rotateX(-Math.PI / 2);
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: '#f0508a',
+      transparent: true,
+      opacity: 0.36,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const outer = new THREE.Mesh(outerGeo, outerMat);
+    outer.position.y = 0.06;
+    outer.renderOrder = 2;
+    g.add(outer);
+
+    g.userData.mats = [innerMat, ringMat, outerMat];
+    return g;
+  }
+
+  function updatePinkPickupGlow(glow, isReady, tSec, phase = 0) {
+    if (!glow) return;
+    const wave = 0.5 + 0.5 * Math.sin(tSec * 4.2 + phase);
+    const sc = isReady ? 0.96 + wave * 0.16 : 0.78;
+    glow.scale.setScalar(sc);
+    const [innerMat, ringMat, outerMat] = glow.userData.mats || [];
+    if (innerMat) innerMat.opacity = isReady ? 0.28 + wave * 0.16 : 0.06;
+    if (ringMat) ringMat.opacity = isReady ? 0.78 + wave * 0.2 : 0.14;
+    if (outerMat) outerMat.opacity = isReady ? 0.28 + wave * 0.18 : 0.05;
+  }
+
   const pickupAssetFor = {
     rayo_docil: 'Poder_Rayo_Docil',
     mina: 'Poder_Mina_Item',
@@ -1633,21 +1702,35 @@ function syncMatchScene(state, tSec) {
     entityMaps.pickups,
     state.pickups,
     (pk) => {
-      const m = pk.powerKey === 'salto_hueco'
+      const model = pk.powerKey === 'salto_hueco'
         ? createSaltoHuecoOrb()
         : cloneAsset(pickupAssetFor[pk.powerKey] || 'Poder_Rayo_Docil');
-      if (!m) return null;
-      m.userData.baseScale = pk.powerKey === 'espinas' ? 0.55 : pk.powerKey === 'salto_hueco' ? 0.78 : 0.72;
-      m.scale.setScalar(m.userData.baseScale);
-      return m;
+      if (!model) return null;
+      const wrap = new THREE.Group();
+      model.name = 'powerModel';
+      const baseScale = pk.powerKey === 'espinas' ? 0.96 : pk.powerKey === 'salto_hueco' ? 1.18 : 1.24;
+      model.userData.baseScale = baseScale;
+      model.scale.setScalar(baseScale);
+      wrap.add(model);
+
+      const glow = createPinkPickupGlow(1.95);
+      glow.name = 'pickupGlow';
+      wrap.add(glow);
+      return wrap;
     },
-    (m, pk) => {
+    (wrap, pk) => {
       const isReady = pk.ready !== false;
-      setModelLockedVisual(m, isReady);
-      const pulse = isReady ? 1.0 : 0.76 + Math.sin(tSec * 4.0 + pk.x) * 0.06;
-      m.scale.setScalar((m.userData.baseScale || 0.7) * pulse);
-      m.position.set(pk.x, ISLAND_TOP_Y + (isReady ? 0.38 + Math.sin(tSec * 2.4 + pk.x) * 0.14 : 0.22), pk.z);
-      m.rotation.y = tSec * (isReady ? 1.15 : 0.35);
+      const model = wrap.getObjectByName('powerModel');
+      const glow = wrap.getObjectByName('pickupGlow');
+      wrap.position.set(pk.x, ISLAND_TOP_Y, pk.z);
+      if (model) {
+        setModelLockedVisual(model, isReady);
+        const pulse = isReady ? 1.0 : 0.78 + Math.sin(tSec * 4.0 + pk.x) * 0.05;
+        model.scale.setScalar((model.userData.baseScale || 1.2) * pulse);
+        model.position.y = isReady ? 0.42 + Math.sin(tSec * 2.4 + pk.x) * 0.16 : 0.24;
+        model.rotation.y = tSec * (isReady ? 1.15 : 0.35);
+      }
+      updatePinkPickupGlow(glow, isReady, tSec, pk.x);
     }
   );
 
@@ -1656,17 +1739,30 @@ function syncMatchScene(state, tSec) {
     entityMaps.landmarks,
     state.landmarks,
     (lm) => {
-      const m = cloneAsset(lmAssetFor[lm.kind] || 'Roca_Desafio_Brillante');
-      if (m) m.scale.setScalar(0.82);
-      return m;
+      const model = cloneAsset(lmAssetFor[lm.kind] || 'Roca_Desafio_Brillante');
+      if (!model) return null;
+      const wrap = new THREE.Group();
+      model.name = 'powerModel';
+      model.scale.setScalar(1.22);
+      wrap.add(model);
+
+      const glow = createPinkPickupGlow(2.35);
+      glow.name = 'pickupGlow';
+      wrap.add(glow);
+      return wrap;
     },
-    (m, lm) => {
+    (wrap, lm) => {
       const isReady = lm.ready !== false;
-      setModelLockedVisual(m, isReady);
-      const pulse = isReady ? 0.84 : 0.72 + Math.sin(tSec * 3.2 + lm.x) * 0.04;
-      m.scale.setScalar(pulse);
-      m.position.set(lm.x, ISLAND_TOP_Y - 0.02, lm.z);
-      m.rotation.y = tSec * (isReady ? 0.42 : 0.14);
+      const model = wrap.getObjectByName('powerModel');
+      const glow = wrap.getObjectByName('pickupGlow');
+      wrap.position.set(lm.x, ISLAND_TOP_Y - 0.02, lm.z);
+      if (model) {
+        setModelLockedVisual(model, isReady);
+        const pulse = isReady ? 1.24 : 1.02 + Math.sin(tSec * 3.2 + lm.x) * 0.05;
+        model.scale.setScalar(pulse);
+        model.rotation.y = tSec * (isReady ? 0.42 : 0.14);
+      }
+      updatePinkPickupGlow(glow, isReady, tSec, lm.x);
     }
   );
 

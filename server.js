@@ -1370,6 +1370,13 @@ io.on('connection', (socket) => {
     if (!currentRoom || currentRoom.phase !== 'lobby') return;
     const p = currentRoom.players.get(socket.id);
     if (!p || !PLAYER_COLORS.includes(color)) return;
+    if (p.color === color) return;
+    for (const other of currentRoom.players.values()) {
+      if (other.id !== socket.id && other.color === color) {
+        socket.emit('error_msg', 'Ese color ya fue elegido por otro jugador.');
+        return;
+      }
+    }
     p.color = color;
     emitLobby(currentRoom);
   });

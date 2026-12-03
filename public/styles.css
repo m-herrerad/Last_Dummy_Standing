@@ -940,16 +940,35 @@ input:focus, select:focus { border-color: var(--pal-mint); }
 }
 
 .color-swatch {
-  width: 26px;
-  height: 26px;
+  position: relative;
+  width: 28px;
+  height: 28px;
   border-radius: 48% 52% 46% 54% / 54% 46% 52% 48%;
   border: 3px solid transparent;
   cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease;
 }
 
 .color-swatch.selected {
   border-color: var(--white);
-  transform: scale(1.14);
+  transform: scale(1.16);
+}
+
+.color-swatch.taken {
+  opacity: 0.28;
+  cursor: not-allowed;
+  transform: scale(0.92);
+}
+
+.color-swatch.taken::after {
+  content: "";
+  position: absolute;
+  inset: 50% -2px auto -2px;
+  height: 3px;
+  background: #ffffff;
+  border-radius: 99px;
+  transform: translateY(-50%) rotate(-45deg);
+  pointer-events: none;
 }
 
 .mic-toggle {
