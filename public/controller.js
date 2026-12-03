@@ -29,6 +29,7 @@ let myId = null;
 let myColor = PLAYER_COLORS[0];
 let activeChallenge = null;
 let challengeInterval = null;
+let cageAnimInterval = null;
 let challengeTimeouts = [];
 
 const joyState = { useJoy: true, joyX: 0, joyZ: 0, jump: false, crouch: false };
@@ -260,6 +261,8 @@ function scheduleChallengeTimeout(fn, ms) {
 function closeChallenge(submitSuccess = null) {
   clearInterval(challengeInterval);
   challengeInterval = null;
+  clearInterval(cageAnimInterval);
+  cageAnimInterval = null;
   challengeTimeouts.forEach((id) => clearTimeout(id));
   challengeTimeouts = [];
   challengeModal.classList.add('hidden');
@@ -279,6 +282,8 @@ function openChallenge(duration, ch) {
   challengeBody.innerHTML = '';
   challengeFill.style.width = '100%';
   clearInterval(challengeInterval);
+  clearInterval(cageAnimInterval);
+  cageAnimInterval = null;
   challengeTimeouts.forEach((id) => clearTimeout(id));
   challengeTimeouts = [];
 
@@ -297,38 +302,83 @@ function openChallenge(duration, ch) {
 
   if (ch.type === 'jaula') {
     challengeTitle.textContent = 'DESAFIO';
-    let shotsLeft = ch.attempts;
+    const targetGoal = ch.holes || 8;
     let hits = 0;
     const info = document.createElement('p');
     info.className = 'small-note';
     info.style.textAlign = 'center';
-    const upd = () => { info.textContent = `Toca los ${ch.holes} blancos · Intentos: ${shotsLeft}`; };
+    const upd = () => { info.textContent = `Toca los blancos: ${hits} / ${targetGoal}`; };
     upd();
     const arena = document.createElement('div');
     arena.className = 'cage-arena';
-    arena.addEventListener('pointerdown', (e) => {
-      if (e.target.classList.contains('cage-target')) return;
-      shotsLeft -= 1;
-      upd();
-      if (shotsLeft < ch.holes - hits) closeChallenge(false);
-    });
-    for (let i = 0; i < ch.holes; i++) {
-      const t = document.createElement('div');
-      t.className = 'cage-target';
-      t.style.left = `${16 + ((i + 0.5) / ch.holes) * 68}%`;
-      t.style.top = `${26 + (i % 2) * 46}%`;
-      t.addEventListener('pointerdown', (e) => {
+
+    const activeTargets = [];
+    const spawnMovingTarget = () => {
+      if (!activeChallenge) return;
+      const el = document.createElement('div');
+      el.className = 'cage-target';
+      const item = {
+        el,
+        x: 12 + Math.random() * 76,
+        y: 16 + Math.random() * 68,
+        vx: (Math.random() < 0.5 ? -1 : 1) * (16 + Math.random() * 18),
+        vy: (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 18),
+        ttl: 1.35 + Math.random() * 0.85,
+      };
+      el.style.left = `${item.x}%`;
+      el.style.top = `${item.y}%`;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
         e.stopPropagation();
-        if (t.classList.contains('hit')) return;
-        t.classList.add('hit');
+        if (!activeChallenge || el.classList.contains('hit')) return;
+        el.classList.add('hit');
         hits += 1;
-        shotsLeft -= 1;
         upd();
-        if (hits >= ch.holes) closeChallenge(true);
-        else if (shotsLeft < ch.holes - hits) closeChallenge(false);
+        const idx = activeTargets.indexOf(item);
+        if (idx !== -1) activeTargets.splice(idx, 1);
+        el.remove();
+        if (hits >= targetGoal) {
+          closeChallenge(true);
+        } else if (activeTargets.length < Math.min(3, targetGoal - hits)) {
+          spawnMovingTarget();
+        }
       });
-      arena.appendChild(t);
-    }
+      arena.appendChild(el);
+      activeTargets.push(item);
+    };
+
+    const desiredCount = Math.min(3, targetGoal);
+    for (let i = 0; i < desiredCount; i++) spawnMovingTarget();
+
+    let lastTick = performance.now();
+    cageAnimInterval = setInterval(() => {
+      if (!activeChallenge) return;
+      const now = performance.now();
+      const dt = Math.min(0.1, (now - lastTick) / 1000);
+      lastTick = now;
+      for (let i = activeTargets.length - 1; i >= 0; i--) {
+        const it = activeTargets[i];
+        it.x += it.vx * dt;
+        it.y += it.vy * dt;
+        if (it.x < 10) { it.x = 10; it.vx = Math.abs(it.vx); }
+        if (it.x > 90) { it.x = 90; it.vx = -Math.abs(it.vx); }
+        if (it.y < 14) { it.y = 14; it.vy = Math.abs(it.vy); }
+        if (it.y > 86) { it.y = 86; it.vy = -Math.abs(it.vy); }
+        it.el.style.left = `${it.x}%`;
+        it.el.style.top = `${it.y}%`;
+        it.ttl -= dt;
+        it.el.style.opacity = it.ttl < 0.28 ? String(Math.max(0.2, it.ttl / 0.28)) : '1';
+        if (it.ttl <= 0) {
+          it.el.remove();
+          activeTargets.splice(i, 1);
+          if (hits < targetGoal) spawnMovingTarget();
+        }
+      }
+      while (activeTargets.length < Math.min(3, targetGoal - hits)) {
+        spawnMovingTarget();
+      }
+    }, 35);
+
     challengeBody.append(info, arena);
     scheduleChallengeTimeout(() => startCountdown(duration || 10), 400);
   } else if (ch.type === 'patron') {

@@ -171,12 +171,31 @@ function makeRoomCode() {
   return rooms.has(code) ? makeRoomCode() : code;
 }
 
-function createChallengePayload() {
-  const types = ['jaula', 'wordle', 'patron', 'ritmo'];
-  const type = types[Math.floor(Math.random() * types.length)];
+function drawNextChallengeType(room) {
+  const allTypes = ['jaula', 'wordle', 'patron', 'ritmo'];
+  if (!room) return allTypes[Math.floor(Math.random() * allTypes.length)];
+  if (!Array.isArray(room.challengeDeck) || room.challengeDeck.length === 0) {
+    const deck = allTypes.slice();
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    // Avoid repeating the exact same challenge back-to-back across deck refills
+    if (room.lastChallengeType && deck[deck.length - 1] === room.lastChallengeType) {
+      [deck[0], deck[deck.length - 1]] = [deck[deck.length - 1], deck[0]];
+    }
+    room.challengeDeck = deck;
+  }
+  const picked = room.challengeDeck.pop();
+  room.lastChallengeType = picked;
+  return picked;
+}
+
+function createChallengePayload(room = null) {
+  const type = drawNextChallengeType(room);
   if (type === 'jaula') {
-    const holes = 3 + Math.floor(Math.random() * 3);
-    return { type, holes, attempts: holes + 3, duration: 10, previewSec: 0.6 };
+    const holes = 7 + Math.floor(Math.random() * 4); // 7 to 10 moving targets!
+    return { type, holes, duration: 10, previewSec: 0.4 };
   }
   if (type === 'wordle') {
     const word = WORDLE_WORDS[Math.floor(Math.random() * WORDLE_WORDS.length)];
@@ -222,9 +241,9 @@ function createChallengePayload() {
       previewSec: 3.0,
     };
   }
-  // Ritmo: 10-button sequence!
-  const seq = Array.from({ length: 10 }, () => Math.floor(Math.random() * 9));
-  return { type: 'ritmo', sequence: seq, duration: 10, previewSec: 5.6 };
+  // Ritmo: 7-button sequence!
+  const seq = Array.from({ length: 7 }, () => Math.floor(Math.random() * 9));
+  return { type: 'ritmo', sequence: seq, duration: 10, previewSec: 4.2 };
 }
 
 function createRoom({
@@ -265,6 +284,8 @@ function createRoom({
     challengeUnlocked: false,
     basicRegenTimers: [],
     challengeRegenTimers: [],
+    challengeDeck: [],
+    lastChallengeType: null,
     nextCrocSpawn: 0,
     phaseCountdown: 0,
     lastRoundWinner: null,
@@ -688,7 +709,7 @@ function handleInteract(room, player, socket) {
     );
     if (lm) {
       lm.inUseBy = player.id;
-      const challenge = createChallengePayload();
+      const challenge = createChallengePayload(room);
       const totalShield = (challenge.previewSec || 0) + (challenge.duration || 10) + 2.5;
       player.shieldTimer = totalShield;
       player.shieldMaxTimer = totalShield;
