@@ -85,6 +85,34 @@ function setCtrlScreen(which) {
   screenGamepad.classList.toggle('hidden', which !== 'gamepad');
 }
 
+// ============================================================================
+// Mobile Anti-Zoom Lock (blocks double-tap zoom & pinch-zoom on iOS / Android)
+// ============================================================================
+['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+  document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+});
+
+document.addEventListener('dblclick', (e) => {
+  const tag = e.target?.tagName;
+  if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+}, { passive: false });
+
+document.addEventListener('touchmove', (e) => {
+  if (e.touches && e.touches.length > 1) e.preventDefault();
+}, { passive: false });
+
+let lastTouchEndMs = 0;
+document.addEventListener('touchend', (e) => {
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  const now = Date.now();
+  const inGamepad = Boolean(e.target?.closest?.('#ctrl-gamepad'));
+  if (inGamepad && now - lastTouchEndMs <= 350) {
+    e.preventDefault();
+  }
+  lastTouchEndMs = now;
+}, { passive: false });
+
 // Pre-fill room code if opened via ?code=XXXXX
 const urlCode = new URLSearchParams(window.location.search).get('code');
 if (urlCode) inputCode.value = urlCode.toUpperCase();

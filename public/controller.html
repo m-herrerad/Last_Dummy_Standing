@@ -2,10 +2,29 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Control — Last Dummy Standing</title>
   <link rel="stylesheet" href="/styles.css" />
   <style>
+    html, body {
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    input[type="text"], input[type="number"] {
+      font-size: 16px !important;
+      touch-action: manipulation;
+      -webkit-user-select: text;
+      user-select: text;
+    }
     .ctrl-screen {
       position: fixed;
       inset: 0;
@@ -14,14 +33,25 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
+      touch-action: manipulation;
     }
     .ctrl-blob {
       width: min(460px, 95vw);
       max-height: 92vh;
       padding: 36px 34px;
     }
-    .gamepad-root {
+    .gamepad-root, .gamepad-root * {
       touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .gamepad-root input {
+      touch-action: manipulation;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .gamepad-root {
       position: fixed;
       inset: 0;
       background: linear-gradient(
