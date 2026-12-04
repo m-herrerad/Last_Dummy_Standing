@@ -105,6 +105,7 @@ let lastTouchEndMs = 0;
 document.addEventListener('touchend', (e) => {
   const tag = e.target?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.target?.closest?.('#ctrl-challenge-modal')) return;
   const now = Date.now();
   const inGamepad = Boolean(e.target?.closest?.('#ctrl-gamepad'));
   if (inGamepad && now - lastTouchEndMs <= 350) {
